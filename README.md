@@ -106,3 +106,9 @@ SQLite is used as the default development database.
 ## License
 
 This project was developed as part of an educational backend development assignment.
+
+## Design Decision
+
+I chose to update the available seats inside the reservation serializer's `create()` method. This way, whenever a reservation is created, the event's available seats are automatically reduced in the same place.
+
+I kept the logic simple for this assignment. In a real-world application, I would use database transactions to handle multiple users booking seats at the same time.
