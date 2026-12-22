@@ -1,0 +1,306 @@
+{
+  "info": {
+    "name": "EventHub API Tests",
+    "description": "Run sequentially with the EventHub Django server running. Creates a fresh test event and reservation, checks filtering, seat deduction, overbooking rejection, cancellation, and seat restoration.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "reservationId",
+      "value": ""
+    },
+    {
+      "key": "seatsBeforeReservation",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Create Event",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/events/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"EventHub Automated Test Event\",\n  \"venue\": \"Jaipur Convention Centre\",\n  \"date\": \"2027-01-15\",\n  \"total_seats\": 100,\n  \"available_seats\": 100,\n  \"status\": \"upcoming\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const title = \"EventHub Automated Test Event \" + Date.now();",
+              "pm.request.body.update(JSON.stringify({title, venue:\"Jaipur Convention Centre\", date:\"2027-01-15\", total_seats:100, available_seats:100, status:\"upcoming\"}, null, 2));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Created (201)\",()=>pm.response.to.have.status(201));",
+              "const d=pm.response.json();",
+              "pm.test(\"Event fields are correct\",()=>{pm.expect(d).to.have.property(\"id\");pm.expect(d.available_seats).to.eql(100);});",
+              "pm.collectionVariables.set(\"eventId\",d.id);",
+              "pm.collectionVariables.set(\"seatsBeforeReservation\",d.available_seats);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Get All Events",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/events/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"List returns 200\",()=>pm.response.to.have.status(200));",
+              "const id=Number(pm.collectionVariables.get(\"eventId\"));",
+              "pm.test(\"Created event is listed\",()=>pm.expect(pm.response.json().some(e=>e.id===id)).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Filter Events by Status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/events/?status=upcoming"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status filter returns 200\",()=>pm.response.to.have.status(200));",
+              "pm.response.json().forEach(e=>pm.expect(e.status).to.eql(\"upcoming\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Filter Events by Venue",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/events/?venue=Jaipur"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Venue filter returns 200\",()=>pm.response.to.have.status(200));",
+              "const id=Number(pm.collectionVariables.get(\"eventId\"));",
+              "pm.test(\"Created event appears\",()=>pm.expect(pm.response.json().some(e=>e.id===id)).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Create Reservation",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/reservations/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"attendee_name\": \"EventHub Test Attendee\",\n  \"attendee_email\": \"eventhub.test@example.com\",\n  \"seats_reserved\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.body.update(JSON.stringify({event:Number(pm.collectionVariables.get(\"eventId\")),attendee_name:\"EventHub Test Attendee\",attendee_email:\"eventhub.test@example.com\",seats_reserved:2},null,2));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Reservation created (201)\",()=>pm.response.to.have.status(201));",
+              "const d=pm.response.json();",
+              "pm.test(\"Reservation is confirmed\",()=>{pm.expect(d.status).to.eql(\"confirmed\");pm.expect(d.seats_reserved).to.eql(2);});",
+              "pm.collectionVariables.set(\"reservationId\",d.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Verify Seats Deducted",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/events/{{eventId}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Event detail returns 200\",()=>pm.response.to.have.status(200));",
+              "const d=pm.response.json(), expected=Number(pm.collectionVariables.get(\"seatsBeforeReservation\"))-2;",
+              "pm.test(\"Two seats deducted\",()=>pm.expect(d.available_seats).to.eql(expected));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Attempt Overbooking (Expect 400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/reservations/",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"event\": \"{{eventId}}\",\n  \"attendee_name\": \"Overbooking Test\",\n  \"attendee_email\": \"overbooking@example.com\",\n  \"seats_reserved\": 99999\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.request.body.update(JSON.stringify({event:Number(pm.collectionVariables.get(\"eventId\")),attendee_name:\"Overbooking Test\",attendee_email:\"overbooking@example.com\",seats_reserved:99999},null,2));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Overbooking rejected (400)\",()=>pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Cancel Reservation",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/reservations/{{reservationId}}/cancel/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Cancellation succeeds (200)\",()=>pm.response.to.have.status(200));",
+              "pm.test(\"Status is cancelled\",()=>pm.expect(pm.response.json().status).to.eql(\"cancelled\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 - Verify Seats Restored",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/events/{{eventId}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Event detail returns 200\",()=>pm.response.to.have.status(200));",
+              "const d=pm.response.json(), expected=Number(pm.collectionVariables.get(\"seatsBeforeReservation\"));",
+              "pm.test(\"Seats restored\",()=>pm.expect(d.available_seats).to.eql(expected));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 - Filter Reservations by Event ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/reservations/?event_id={{eventId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Reservation filter returns 200\",()=>pm.response.to.have.status(200));",
+              "const id=Number(pm.collectionVariables.get(\"reservationId\"));",
+              "pm.test(\"Our reservation is listed\",()=>pm.expect(pm.response.json().some(r=>r.id===id)).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
