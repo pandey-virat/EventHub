@@ -26,7 +26,7 @@ A RESTful backend API built using Django and Django REST Framework to manage eve
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/pandey-virat/EventHub.git
 cd EventHub
 ```
 
